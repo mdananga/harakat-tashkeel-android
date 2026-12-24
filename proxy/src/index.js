@@ -27,6 +27,7 @@ const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 // In-memory rate-limit windows (best-effort per isolate; add RATE_LIMIT_KV for strict global limits).
 const minuteBuckets = new Map();
 const dayBuckets = new Map();
+let geminiKeyCursor = 0;
 
 export default {
   async fetch(request, env, ctx) {
@@ -38,13 +39,15 @@ export default {
     }
 
     if ((url.pathname === "/" || url.pathname === "/health") && request.method === "GET") {
+      const geminiKeys = collectGeminiKeys(env);
       return jsonResponse(
         {
           ok: true,
           service: "harakat-tashkeel-repair-proxy",
-          version: "1.0.0",
+          version: "1.0.1",
           providers: {
-            gemini: Boolean(env.GEMINI_API_KEY?.trim()),
+            gemini: geminiKeys.length > 0,
+            geminiKeys: geminiKeys.length,
             groq: Boolean(env.GROQ_API_KEY?.trim()),
             openrouter: Boolean(env.OPENROUTER_API_KEY?.trim()),
             workersAi: Boolean(env.AI),
@@ -138,13 +141,24 @@ export default {
 
     const errors = [];
     for (const provider of providers) {
+      const label = provider.label || `${provider.name}:${provider.model}`;
       try {
         const result = await provider.run(systemPrompt, userPayload);
         const fixes = parseAndFilterFixes(result.text, allowedIndices);
         if (fixes === null) {
-          errors.push(`${provider.name}:${provider.model} returned invalid JSON array`);
+          errors.push(`${label} returned invalid JSON array`);
           continue;
         }
+        console.log(
+          JSON.stringify({
+            event: "repair_ok",
+            provider: provider.name,
+            model: provider.model,
+            slot: label,
+            tokens: result.tokens || 0,
+            words: validated.words.length,
+          })
+        );
         return jsonResponse(
           {
             fixes,
@@ -157,7 +171,7 @@ export default {
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        errors.push(`${provider.name}:${provider.model} -> ${msg.slice(0, 140)}`);
+        errors.push(`${label} -> ${msg.slice(0, 140)}`);
       }
     }
 
@@ -243,19 +257,58 @@ function validateRepairRequest(input) {
   return { ok: true, mode: rawMode, lastMark, words: sanitized };
 }
 
+function collectGeminiKeys(env) {
+  const keys = [];
+  const seen = new Set();
+  const pushRaw = (raw) => {
+    if (typeof raw !== "string") return;
+    for (const part of raw.split(/[\s,]+/)) {
+      const k = part.trim();
+      if (k && !seen.has(k)) {
+        seen.add(k);
+        keys.push(k);
+      }
+    }
+  };
+
+  pushRaw(env.GEMINI_API_KEY);
+  pushRaw(env.GEMINI_API_KEYS);
+  for (let i = 1; i <= 10; i++) {
+    pushRaw(env[`GEMINI_API_KEY_${i}`]);
+  }
+  const extra = Object.keys(env)
+    .filter((name) => /^GEMINI_API_KEY_\d+$/.test(name) && Number(name.slice(15)) > 10)
+    .sort((a, b) => Number(a.slice(15)) - Number(b.slice(15)));
+  for (const name of extra) {
+    pushRaw(env[name]);
+  }
+  return keys;
+}
+
 function buildProviderQueue(env) {
   const queue = [];
 
-  // 1. Google Gemini Flash (official free tier)
-  const geminiKey = env.GEMINI_API_KEY?.trim();
-  if (geminiKey) {
+  // 1. Google Gemini Flash (official free tier, round-robin + failover across all configured keys)
+  const geminiKeys = collectGeminiKeys(env);
+  if (geminiKeys.length > 0) {
+    const startIdx = geminiKeyCursor % geminiKeys.length;
+    geminiKeyCursor = (geminiKeyCursor + 1) % 1_000_000;
+    const rotatedKeys = [];
+    for (let offset = 0; offset < geminiKeys.length; offset++) {
+      const idx = (startIdx + offset) % geminiKeys.length;
+      rotatedKeys.push({ key: geminiKeys[idx], label: `k${idx + 1}` });
+    }
+
     const models = splitModels(env.GEMINI_MODEL, "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-2.5-flash");
     for (const model of models) {
-      queue.push({
-        name: "gemini",
-        model,
-        run: (sys, user) => callGemini(geminiKey, model, sys, user),
-      });
+      for (const entry of rotatedKeys) {
+        queue.push({
+          name: "gemini",
+          model,
+          label: `gemini(${entry.label}):${model}`,
+          run: (sys, user) => callGemini(entry.key, model, sys, user),
+        });
+      }
     }
   }
 
