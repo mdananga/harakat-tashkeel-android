@@ -8,16 +8,16 @@
 
 <p>
   <a href="https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-arm64-v8a.apk">
-    <img src="https://img.shields.io/badge/Download_APK-v1.0.4_(HP_Modern)-0D6E6E?style=for-the-badge&logo=android&logoColor=white" alt="Download APK Harakat Tashkeel v1.0.4 untuk Android arm64-v8a" />
+    <img src="https://img.shields.io/badge/Download_APK-v1.0.4_(Most_Phones)-0D6E6E?style=for-the-badge&logo=android&logoColor=white" alt="Download Harakat Tashkeel Android APK v1.0.4 arm64-v8a - offline Arabic diacritizer and pemberi harakat" />
   </a>
 </p>
 
 <p>
   <a href="https://github.com/mdananga/harakat-tashkeel-android/releases/latest">
-    <img src="https://img.shields.io/github/v/release/mdananga/harakat-tashkeel-android?label=Release&color=0D6E6E" alt="Rilis terbaru Harakat Tashkeel Android" />
+    <img src="https://img.shields.io/github/v/release/mdananga/harakat-tashkeel-android?label=Release&color=0D6E6E" alt="Latest release of Harakat Tashkeel Android" />
   </a>
-  <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white" alt="Android 7.0 atau lebih baru" />
-  <img src="https://img.shields.io/badge/Default-100%25%20Offline-1F6F5B" alt="Default 100 persen offline" />
+  <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white" alt="Android 7.0+ (API 24+)" />
+  <img src="https://img.shields.io/badge/Default-100%25%20Offline-1F6F5B" alt="100% Offline by default" />
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
   </a>
@@ -62,12 +62,12 @@ Cek juga [Halaman Rilis Terbaru](https://github.com/mdananga/harakat-tashkeel-an
 
 | Beranda (Default Offline) | OCR Foto Kitab & Crop | Hasil Interaktif |
 | :---: | :---: | :---: |
-| <img src="./docs/screenshots/01-home-offline.jpg" alt="Tampilan beranda Harakat Tashkeel Android mode 100 persen offline siap pakai" width="240" /> | <img src="./docs/screenshots/02-camera-ocr.jpg" alt="Tampilan kamera OCR pindai teks Arab kitab dengan bingkai crop dan pilihan Tesseract Offline" width="240" /> | <img src="./docs/screenshots/03-result-interactive.jpg" alt="Tampilan hasil harakat Arab interaktif dengan penanda kata perlu dicek dan tombol salin, bagikan, ekspor" width="240" /> |
+| <img src="./docs/screenshots/01-home-offline.jpg" alt="Harakat Tashkeel Android home screen in 100% offline Arabic diacritizer mode (beranda offline)" width="240" /> | <img src="./docs/screenshots/02-camera-ocr.jpg" alt="Camera OCR screen for scanning printed Arabic book pages with crop frame and Tesseract Offline" width="240" /> | <img src="./docs/screenshots/03-result-interactive.jpg" alt="Interactive vocalized Arabic result (hasil harakat) with low-confidence underlines and copy, share, export buttons" width="240" /> |
 | Mode bawaan tanpa internet memakai Ichkil ONNX v0.3.0. | Pindai kitab dari kamera atau galeri, geser area crop, lalu baca teks. | Hasil berharakat lengkap dengan aksi Salin, Bagikan, Ekspor, dan Ke Input. |
 
 | Koreksi Kata & Keypad Harakat | Pengaturan (ID/EN & AI Opsional) |
 | :---: | :---: |
-| <img src="./docs/screenshots/04-pilih-harakat.jpg" alt="Bottom sheet Pilih Harakat untuk melihat alternatif kata, tingkat keyakinan, dan keypad harakat manual" width="240" /> | <img src="./docs/screenshots/05-pengaturan.jpg" alt="Halaman pengaturan bahasa Indonesia atau Inggris, tema, mesin OCR, dan perbaikan AI opsional" width="240" /> |
+| <img src="./docs/screenshots/04-pilih-harakat.jpg" alt="Word harakat picker bottom sheet (Pilih Harakat) showing neural alternatives, confidence score, and manual harakat keypad" width="240" /> | <img src="./docs/screenshots/05-pengaturan.jpg" alt="App settings screen for English/Indonesian UI, theme, default OCR engine, and optional AI repair" width="240" /> |
 | Ketuk kata untuk melihat alternatif, persen keyakinan, tombol Kembalikan, dan keypad manual. | Atur bahasa (ID/EN), tema (Sistem/Terang/Gelap), OCR default, dan opsi AI gratis atau BYOK. |
 
 *Pratinjau di atas merupakan ilustrasi antarmuka aplikasi berdasarkan desain Material 3 Harakat Tashkeel Android.*
