@@ -1,32 +1,141 @@
+<div align="center">
+
 # Harakat Tashkeel Android
 
-Aplikasi Android native (**Kotlin + Jetpack Compose + Material 3**) untuk memberi harakat (tashkeel) teks Arab secara **100% offline** menggunakan model neural **Ichkil ONNX v0.3.0**, dilengkapi **OCR foto kitab (Tesseract offline + opsi Vision AI BYOK)**, mode **Hybrid AI Repair**, dan ekspor `.txt` / `.md` / `.docx` / `.pdf`.
+**Aplikasi Android pemberi harakat (tashkeel) Arab gundul 100% offline, dengan OCR foto kitab dan perbaikan AI opsional.**
 
-## Fitur Utama
-- **100% Offline Diacritizer:** Bundled **Ichkil ONNX v0.3.0 (MIT)** via `onnxruntime-android` dengan dukungan 4 mode (`Harakat Lengkap`, `Ringkas`, `Hapus Harakat`, `Normalisasi`) dan toggle `I'rab`.
-- **Kata Interaktif & Confidence Check:** Ketuk kata mana saja pada hasil untuk melihat alternatif top-K neural lengkap dengan `%` keyakinan, keypad harakat manual, serta tombol **Kembalikan (Revert)**. Kata `< 75%` confidence ditandai garis bawah putus-putus amber.
-- **OCR Foto & Gambar (Ganda):**
-  - **Tesseract Offline** (`ara.traineddata` via `tesseract4android`) — gratis & tanpa internet.
-  - **Vision AI (BYOK)** (`Gemini` / `OpenAI-compatible`) — untuk foto kitab miring, noise, atau tulisan tangan.
-  - Termasuk **CameraX**, pemilihan **Galeri**, dan **crop area teks** interaktif.
-- **Default 100% Full Offline (Opt-In AI):** Saat pertama kali dipasang, aplikasi berjalan penuh secara offline (**Ichkil Offline** + **Tesseract Offline**) tanpa mengirim teks ke server dan tanpa memakai kuota/token. Fitur **Perbaikan AI (Opsional)** hanya aktif jika pengguna menyalakan saklarnya sendiri di *Pengaturan*.
-- **Hybrid AI Repair (Opsional: Gratis Bawaan / BYOK):** Saat diaktifkan oleh pengguna, Ichkil berjalan offline lebih dulu dan hanya kata yang ditandai kurang yakin/rusak OCR yang dikirim ke **Cloudflare Worker proxy** gratis (`proxy/`) dengan auto-fallback resmi (`Gemini Flash → Groq → OpenRouter :free → Cloudflare Workers AI`), tanpa perlu API key. Pengguna mahir tetap bisa memakai API key sendiri (**BYOK**) di *Pengaturan Lanjutan* (API key dienkripsi lokal memakai `AndroidKeyStore`). Lihat panduan deploy 5 menit di [`proxy/README.md`](./proxy/README.md).
-- **Dokumen & Riwayat:** Impor `.txt`, `.md`, `.docx`, `.pdf`; ekspor & bagikan `.txt`, `.md`, `.docx`, `.pdf` (native RTL dengan font `Amiri`); terima teks langsung lewat menu Share Android (`ACTION_SEND`).
-- **UI Material 3 Bilingual (ID/EN):** Terinspirasi Google Translate Android dengan tombol bulat Kamera di tengah bar bawah, mode Gelap/Terang/Sistem, serta font `Amiri` & `Plus Jakarta Sans`.
+*Open-source offline Arabic diacritizer (tashkeel / harakat) Android app with Tesseract Arabic OCR, interactive word correction, and optional Hybrid AI repair.*
 
-## Build & Unduh APK
-APK dibangun otomatis melalui **GitHub Actions** (`.github/workflows/android-build.yml`), yang otomatis mengunduh:
-- `model.onnx` & `config.json` dari `ichkil/ichkil` (`v0.3.0`, terverifikasi SHA-256)
+<p>
+  <a href="https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-arm64-v8a.apk">
+    <img src="https://img.shields.io/badge/Download_APK-v1.0.4_(HP_Modern)-0D6E6E?style=for-the-badge&logo=android&logoColor=white" alt="Download APK Harakat Tashkeel v1.0.4 untuk Android arm64-v8a" />
+  </a>
+</p>
+
+<p>
+  <a href="https://github.com/mdananga/harakat-tashkeel-android/releases/latest">
+    <img src="https://img.shields.io/github/v/release/mdananga/harakat-tashkeel-android?label=Release&color=0D6E6E" alt="Rilis terbaru Harakat Tashkeel Android" />
+  </a>
+  <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024%2B)-3DDC84?logo=android&logoColor=white" alt="Android 7.0 atau lebih baru" />
+  <img src="https://img.shields.io/badge/Default-100%25%20Offline-1F6F5B" alt="Default 100 persen offline" />
+  <a href="./LICENSE">
+    <img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" />
+  </a>
+</p>
+
+<p>
+  <a href="#unduh-apk-mudah"><strong>Unduh APK (Mudah)</strong></a> &nbsp;|&nbsp;
+  <a href="#tampilan-aplikasi">Tampilan Aplikasi</a> &nbsp;|&nbsp;
+  <a href="#bahasa-indonesia">Bahasa Indonesia</a> &nbsp;|&nbsp;
+  <a href="#english">English</a>
+</p>
+
+</div>
+
+---
+
+## Unduh APK (Mudah)
+
+Tidak perlu bingung dengan menu GitHub. **Langsung ketuk tombol hijau di atas** atau pilih link di bawah ini sesuai HP Anda:
+
+| Jenis HP | Link Download Langsung | Ukuran | Keterangan |
+| :--- | :--- | :---: | :--- |
+| **HP Android modern (disarankan)** | [**Download APK `arm64-v8a` (v1.0.4)**](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-arm64-v8a.apk) | 35,1 MB | Cocok untuk hampir semua HP Android keluaran sekarang (64-bit). |
+| HP Android lama | [Download APK `armeabi-v7a` (v1.0.4)](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-armeabi-v7a.apk) | 34,4 MB | Untuk HP Android lama (32-bit). |
+| Emulator PC / Laptop | [Download APK `x86_64` (v1.0.4)](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-x86_64.apk) | 36,1 MB | Untuk emulator Android di komputer. |
+
+Cek juga [Halaman Rilis Terbaru](https://github.com/mdananga/harakat-tashkeel-android/releases/latest) dan file verifikasi [`SHA256SUMS.txt`](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/SHA256SUMS.txt).
+
+### Cara Pasang APK di HP Android (Langkah Singkat)
+
+1. **Ketuk link download di atas** (jika ragu, pilih `arm64-v8a`). Bila browser menampilkan peringatan *"File mungkin berbahaya"*, itu pesan standar untuk APK di luar Play Store. Ketuk **Tetap download**.
+2. **Buka file APK** yang sudah selesai diunduh melalui notifikasi browser atau aplikasi **File / Unduhan**.
+3. **Izinkan instalasi:** jika muncul pesan *"Demi keamanan, ponsel tidak diizinkan menginstal aplikasi tidak dikenal"*, ketuk **Pengaturan**, aktifkan **Izinkan dari sumber ini**, lalu kembali dan ketuk **Instal**.
+4. **Google Play Protect:** karena aplikasi ini dirilis gratis dan open source di luar Google Play (debug-signed), Play Protect bisa menampilkan peringatan *"Aplikasi tidak dikenal"*. Ketuk **Detail selengkapnya** lalu **Tetap instal**.
+5. **Selesai.** Saat pertama dibuka, aplikasi langsung siap dipakai **100% offline** tanpa login dan tanpa API key.
+
+> *Catatan untuk HP lama/baru:* Jika muncul error *"Aplikasi tidak terinstal"* saat memilih `arm64-v8a`, coba download versi `armeabi-v7a`.
+
+---
+
+## Tampilan Aplikasi
+
+| Beranda (Default Offline) | OCR Foto Kitab & Crop | Hasil Interaktif |
+| :---: | :---: | :---: |
+| <img src="./docs/screenshots/01-home-offline.jpg" alt="Tampilan beranda Harakat Tashkeel Android mode 100 persen offline siap pakai" width="240" /> | <img src="./docs/screenshots/02-camera-ocr.jpg" alt="Tampilan kamera OCR pindai teks Arab kitab dengan bingkai crop dan pilihan Tesseract Offline" width="240" /> | <img src="./docs/screenshots/03-result-interactive.jpg" alt="Tampilan hasil harakat Arab interaktif dengan penanda kata perlu dicek dan tombol salin, bagikan, ekspor" width="240" /> |
+| Mode bawaan tanpa internet memakai Ichkil ONNX v0.3.0. | Pindai kitab dari kamera atau galeri, geser area crop, lalu baca teks. | Hasil berharakat lengkap dengan aksi Salin, Bagikan, Ekspor, dan Ke Input. |
+
+| Koreksi Kata & Keypad Harakat | Pengaturan (ID/EN & AI Opsional) |
+| :---: | :---: |
+| <img src="./docs/screenshots/04-pilih-harakat.jpg" alt="Bottom sheet Pilih Harakat untuk melihat alternatif kata, tingkat keyakinan, dan keypad harakat manual" width="240" /> | <img src="./docs/screenshots/05-pengaturan.jpg" alt="Halaman pengaturan bahasa Indonesia atau Inggris, tema, mesin OCR, dan perbaikan AI opsional" width="240" /> |
+| Ketuk kata untuk melihat alternatif, persen keyakinan, tombol Kembalikan, dan keypad manual. | Atur bahasa (ID/EN), tema (Sistem/Terang/Gelap), OCR default, dan opsi AI gratis atau BYOK. |
+
+*Pratinjau di atas merupakan ilustrasi antarmuka aplikasi berdasarkan desain Material 3 Harakat Tashkeel Android.*
+
+---
+
+## Bahasa Indonesia
+
+**Harakat Tashkeel Android** adalah aplikasi pemberi harakat (tashkeel / syakal) otomatis untuk teks Arab gundul yang dibangun dengan **Kotlin, Jetpack Compose, dan Material 3**. Cocok untuk santri, pelajar bahasa Arab, mahasiswa, pengajar, maupun peneliti yang sering membaca atau menyusun teks Arab dan kitab kuning di HP Android.
+
+### Fitur Utama
+
+- **Pemberi Harakat 100% Offline:** Memakai model neural **Ichkil ONNX v0.3.0** (`onnxruntime-android`) langsung di perangkat. Tersedia 4 mode (`Harakat Lengkap`, `Ringkas`, `Hapus Harakat`, `Normalisasi`) dan saklar `I'rab`.
+- **Koreksi Kata Interaktif:** Ketuk kata mana saja di hasil berharakat untuk melihat kandidat alternatif beserta persen keyakinan (`%`), mengedit memakai keypad harakat manual, atau menekan **Kembalikan**. Kata dengan keyakinan di bawah `75%` ditandai garis bawah putus-putus warna amber.
+- **OCR Foto Kitab & Gambar (Ganda):**
+  - **Tesseract Offline** (`ara.traineddata` via `tesseract4android`), gratis dan jalan tanpa internet untuk teks cetak Arab yang jelas.
+  - **Vision AI (BYOK)** (`Gemini` / `OpenAI-compatible`) sebagai opsi untuk foto kitab miring, kurang fokus, atau tulisan tangan.
+  - Dilengkapi **CameraX**, pemilihan gambar dari **Galeri**, dan **bingkai crop** interaktif.
+- **Default 100% Full Offline (AI Bersifat Opt-In):** Saat pertama kali dipasang, tidak ada teks yang dikirim ke server mana pun. Fitur **Perbaikan AI (Hybrid Repair)** hanya berjalan jika Anda mengaktifkannya sendiri di **Pengaturan**.
+- **Hybrid AI Repair (Gratis Bawaan atau BYOK):** Saat diaktifkan, Ichkil offline tetap berjalan lebih dulu. Hanya kata yang kurang yakin atau hasil OCR rusak yang dikirim ke proxy resmi Cloudflare Worker (`proxy/`, `v1.0.1`) dengan rotasi multi-key & fallback (`Gemini Flash` -> `Groq` -> `OpenRouter :free` -> `Cloudflare Workers AI`). Pengguna tingkat lanjut juga dapat memasukkan API key sendiri (**BYOK**), yang dienkripsi lokal memakai `AndroidKeyStore`. Panduan deploy proxy mandiri ada di [`proxy/README.md`](./proxy/README.md).
+- **Impor, Ekspor, dan Berbagi Dokumen:** Mendukung impor dan ekspor `.txt`, `.md`, `.docx`, serta `.pdf` (layout Arab RTL native dengan font `Amiri`). Aplikasi juga menerima teks langsung dari menu **Bagikan (Share)** Android (`ACTION_SEND`).
+- **Tampilan Material 3 Bilingual (ID/EN):** Mode Terang, Gelap, atau ikuti Sistem; tombol Kamera bulat di bilah bawah; serta tipografi `Amiri` dan `Plus Jakarta Sans`.
+
+---
+
+## English
+
+**Harakat Tashkeel Android** is a native open-source Android app (**Kotlin, Jetpack Compose, Material 3**) for **offline Arabic diacritization (tashkeel / harakat / vowelization)**. It pairs the bundled **Ichkil ONNX v0.3.0** neural diacritizer with **Tesseract Arabic OCR**, interactive word-level editing, RTL document export, and optional **Hybrid AI Repair**.
+
+### Easy APK Download (Non-Technical Users)
+
+- **Most Android phones (64-bit, recommended):** [Download `harakat-tashkeel-v1.0.4-arm64-v8a.apk` (35.1 MB)](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-arm64-v8a.apk)
+- **Older Android phones (32-bit):** [Download `harakat-tashkeel-v1.0.4-armeabi-v7a.apk` (34.4 MB)](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-armeabi-v7a.apk)
+- **Android emulators (`x86_64`):** [Download `harakat-tashkeel-v1.0.4-x86_64.apk` (36.1 MB)](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/harakat-tashkeel-v1.0.4-x86_64.apk)
+
+All releases and checksums: [Latest Release](https://github.com/mdananga/harakat-tashkeel-android/releases/latest) | [`SHA256SUMS.txt`](https://github.com/mdananga/harakat-tashkeel-android/releases/download/v1.0.4/SHA256SUMS.txt)
+
+*Install note:* Allow "Install unknown apps" for your browser when prompted. Because the release APK is debug-signed outside Google Play, Play Protect may show an "Unknown app" warning; select **More details** then **Install anyway**.
+
+### Key Features
+
+- **100% Offline Arabic Diacritization:** Runs **Ichkil ONNX v0.3.0 (MIT)** locally via `onnxruntime-android` with 4 modes (`Full Harakat`, `Short / Minimal`, `Remove Harakat`, `Normalize`) and an `I'rab` toggle.
+- **Interactive Word Inspection & Manual Keypad:** Tap any Arabic word in the output to inspect top-K alternatives with confidence percentages, insert harakat manually, or revert changes. Low-confidence words (`< 75%`) are marked with a dashed amber underline.
+- **Dual Arabic OCR Pipeline:** Offline **Tesseract** (`ara.traineddata` via `tesseract4android`) is enabled by default for printed Arabic text. An optional **Vision AI (BYOK)** mode (`Gemini` / `OpenAI-compatible`) handles skewed pages, noisy scans, or handwriting. Includes **CameraX**, gallery import, and interactive crop handles.
+- **Offline-First Privacy:** On first launch, everything stays on-device with zero network requests. **AI Repair** is opt-in from **Settings**.
+- **Optional Hybrid AI Repair (Free Proxy or BYOK):** When enabled, Ichkil runs first and only low-confidence or broken OCR tokens are sent to the official Cloudflare Worker proxy (`proxy/`, `v1.0.1`) with multi-key round-robin and provider fallback (`Gemini Flash` -> `Groq` -> `OpenRouter :free` -> `Cloudflare Workers AI`). Power users can configure BYOK keys encrypted locally with `AndroidKeyStore`. See [`proxy/README.md`](./proxy/README.md) to self-host.
+- **Document Import, Export & Share Sheet:** Import and export `.txt`, `.md`, `.docx`, and native RTL `.pdf` files rendered with the `Amiri` font. Accepts Arabic text directly from Android's Share menu (`ACTION_SEND`).
+- **Bilingual Material 3 UI (ID/EN):** Supports Indonesian and English interfaces, Light/Dark/System themes, and `Amiri` + `Plus Jakarta Sans` typography.
+
+---
+
+## Build dari Source / Build from Source
+
+APK dibangun otomatis menggunakan **GitHub Actions** ([`.github/workflows/android-build.yml`](./.github/workflows/android-build.yml)). Pipeline ini otomatis mengunduh aset berikut saat proses build:
+
+- `model.onnx` dan `config.json` dari `ichkil/ichkil` (`v0.3.0`, terverifikasi SHA-256)
 - `ara.traineddata` dari `tesseract-ocr/tessdata_fast`
-- Font `Amiri` & `Plus Jakarta Sans`
+- Font `Amiri` dan `Plus Jakarta Sans`
 
-Unduh APK terbaru dari halaman **Releases** repository ini:
-- **`arm64-v8a`** — direkomendasikan untuk hampir semua HP Android modern (64-bit, ukuran paling kecil).
-- **`armeabi-v7a`** — untuk HP Android lama (32-bit).
-- **`x86_64`** — untuk emulator / perangkat x86_64.
+Struktur utama repository:
 
-## Lisensi & Atribusi
-- Kode aplikasi: MIT License (`LICENSE`)
+- `app/` : kode sumber aplikasi Android native (Kotlin + Jetpack Compose + Material 3)
+- `proxy/` : Cloudflare Worker opsional untuk Hybrid AI Repair gratis (`v1.0.1`)
+- `docs/screenshots/` : aset pratinjau antarmuka untuk dokumentasi
+
+## Lisensi & Atribusi / License & Attribution
+
+- Kode aplikasi: MIT License ([`LICENSE`](./LICENSE))
 - Ichkil ONNX v0.3.0: MIT License
 - Tesseract & `tessdata_fast`: Apache 2.0 License
 - Font `Amiri` & `Plus Jakarta Sans`: SIL Open Font License (OFL)
