@@ -111,15 +111,33 @@ jobs:
       - name: Run Unit Tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build Debug & Release APKs
-        run: gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+      - name: Build Optimized Release APKs (ABI Splits)
+        run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Prepare APK artifacts
+      - name: Prepare APK artifacts & Size Report
         run: |
+          set -euo pipefail
           mkdir -p dist
           VERSION=$(echo "${GITHUB_REF_NAME:-dev}" | sed 's/^v//')
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/harakat-tashkeel-debug-${VERSION}.apk"
-          cp app/build/outputs/apk/release/app-release.apk "dist/harakat-tashkeel-v${VERSION}.apk"
+          for ABI in arm64-v8a armeabi-v7a x86_64; do
+            SRC="app/build/outputs/apk/release/app-${ABI}-release.apk"
+            if [ ! -f "$SRC" ]; then
+              echo "Missing expected APK: $SRC" >&2
+              ls -la app/build/outputs/apk/release/
+              exit 1
+            fi
+            cp "$SRC" "dist/harakat-tashkeel-v${VERSION}-${ABI}.apk"
+          done
+          echo "=== Output APK Sizes ==="
+          ls -lh dist/
+          python3 - "dist/harakat-tashkeel-v${VERSION}-arm64-v8a.apk" <<'PY'
+          import sys, zipfile
+          apk = sys.argv[1]
+          with zipfile.ZipFile(apk) as z:
+              print("\n=== Top 20 entries in arm64-v8a APK ===")
+              for info in sorted(z.infolist(), key=lambda i: i.compress_size, reverse=True)[:20]:
+                  print(f"{info.compress_size/1048576:6.2f} MB (raw {info.file_size/1048576:6.2f} MB, m={info.compress_type})  {info.filename}")
+          PY
           cd dist
           sha256sum *.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt

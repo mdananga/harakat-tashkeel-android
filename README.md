@@ -19,7 +19,10 @@ APK dibangun otomatis melalui **GitHub Actions** (`.github/workflows/android-bui
 - `ara.traineddata` dari `tesseract-ocr/tessdata_fast`
 - Font `Amiri` & `Plus Jakarta Sans`
 
-Unduh APK terbaru dari halaman **Releases** repository ini.
+Unduh APK terbaru dari halaman **Releases** repository ini:
+- **`arm64-v8a`** — direkomendasikan untuk hampir semua HP Android modern (64-bit, ukuran paling kecil).
+- **`armeabi-v7a`** — untuk HP Android lama (32-bit).
+- **`x86_64`** — untuk emulator / perangkat x86_64.
 
 ## Lisensi & Atribusi
 - Kode aplikasi: MIT License (`LICENSE`)
