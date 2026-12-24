@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.harakattashkeel.app.engine.ArabicTextUtils
 import com.harakattashkeel.app.model.EngineMode
+import com.harakattashkeel.app.model.HybridAiMode
 import com.harakattashkeel.app.model.TashkeelMode
 import com.harakattashkeel.app.model.WordToken
 import com.harakattashkeel.app.ui.EngineStatus
@@ -146,6 +147,7 @@ fun HomeScreen(
                         EngineStatusDot(
                             engineStatus = state.engineStatus,
                             isHybrid = state.settings.engineMode == EngineMode.HYBRID,
+                            isFreeProxy = state.settings.aiConfig.hybridAiMode == HybridAiMode.FREE_PROXY,
                             strings = strings
                         )
                     }
@@ -300,9 +302,13 @@ fun HomeScreen(
                             }
                         } else null,
                         label = {
+                            val isFree = state.settings.aiConfig.hybridAiMode == HybridAiMode.FREE_PROXY
                             Text(
-                                if (state.settings.engineMode == EngineMode.HYBRID) strings.chipHybrid
-                                else strings.chipOffline
+                                if (state.settings.engineMode == EngineMode.HYBRID) {
+                                    if (isFree) strings.chipHybridFree else strings.chipHybrid
+                                } else {
+                                    strings.chipOffline
+                                }
                             )
                         },
                         shape = RoundedCornerShape(99.dp),
@@ -519,7 +525,8 @@ fun HomeScreen(
                                     val badge = if (stats.skippedAi) {
                                         strings.aiSkipped
                                     } else {
-                                        "${strings.aiFixed}: ${stats.repairedCount} • ${stats.totalTokens} ${strings.tokens}"
+                                        val via = stats.providerUsed?.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+                                        "${strings.aiFixed}: ${stats.repairedCount}$via • ${stats.totalTokens} ${strings.tokens}"
                                     }
                                     Text(
                                         text = badge,
@@ -677,6 +684,7 @@ private fun InteractiveWordChip(
 private fun EngineStatusDot(
     engineStatus: EngineStatus,
     isHybrid: Boolean,
+    isFreeProxy: Boolean,
     strings: AppStrings
 ) {
     val dotColor = when {
@@ -688,7 +696,7 @@ private fun EngineStatusDot(
     val label = when {
         engineStatus == EngineStatus.ERROR -> strings.statusError
         engineStatus == EngineStatus.LOADING -> strings.statusLoading
-        isHybrid -> strings.statusHybrid
+        isHybrid -> if (isFreeProxy) strings.statusHybridFree else strings.statusHybrid
         else -> strings.statusReady
     }
     Surface(

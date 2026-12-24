@@ -5,6 +5,7 @@ import android.util.Base64
 import com.harakattashkeel.app.model.AiConfig
 import com.harakattashkeel.app.model.AiProvider
 import com.harakattashkeel.app.model.AiStats
+import com.harakattashkeel.app.model.HybridAiMode
 import com.harakattashkeel.app.model.ProcessProgress
 import com.harakattashkeel.app.model.ProcessResult
 import com.harakattashkeel.app.model.TashkeelMode
@@ -50,10 +51,20 @@ class AiApiClient {
         baseResult: ProcessResult,
         lastMark: Boolean,
         aiConfig: AiConfig,
+        installId: String = "",
         onProgress: ((ProcessProgress) -> Unit)? = null
     ): ProcessResult = withContext(Dispatchers.IO) {
-        val apiKey = aiConfig.apiKey.trim()
-        require(apiKey.isNotEmpty()) { "API Key is required for Hybrid AI Repair." }
+        val useFreeProxy = aiConfig.hybridAiMode == HybridAiMode.FREE_PROXY
+        if (useFreeProxy) {
+            val proxyUrl = aiConfig.proxyUrl.trim().trimEnd('/')
+            require(proxyUrl.startsWith("https://") || proxyUrl.startsWith("http://")) {
+                "Free AI proxy URL is not configured."
+            }
+        } else {
+            require(aiConfig.apiKey.trim().isNotEmpty()) {
+                "API Key is required for BYOK Hybrid AI Repair."
+            }
+        }
 
         data class RepairTarget(
             val lineIdx: Int,
@@ -140,6 +151,7 @@ class AiApiClient {
         val totalBatches = ceil(flaggedCount.toDouble() / batchSize).toInt()
         var repairedCount = 0
         var totalTokens = 0
+        val providersUsed = linkedSetOf<String>()
 
         for (b in 0 until totalBatches) {
             val from = b * batchSize
@@ -156,7 +168,7 @@ class AiApiClient {
                 )
             )
 
-            val payload = buildJsonArray {
+            val wordsArray = buildJsonArray {
                 slice.forEachIndexed { idx, t ->
                     add(buildJsonObject {
                         put("i", idx)
@@ -164,13 +176,26 @@ class AiApiClient {
                         put("ctx", t.ctx)
                     })
                 }
-            }.toString()
+            }
 
-            val systemPrompt = buildRepairSystemPrompt(baseResult.mode, lastMark)
-            val (rawOut, batchTokens) = invokeTextModel(systemPrompt, payload, aiConfig)
-            totalTokens += batchTokens
-
-            val fixes = parseRepairJson(rawOut)
+            val fixes = if (useFreeProxy) {
+                val proxyRes = invokeProxyRepair(
+                    proxyBaseUrl = aiConfig.proxyUrl,
+                    mode = baseResult.mode,
+                    lastMark = lastMark,
+                    wordsArray = wordsArray,
+                    installId = installId
+                )
+                totalTokens += proxyRes.tokens
+                if (proxyRes.provider.isNotBlank()) providersUsed.add(proxyRes.provider)
+                proxyRes.fixes
+            } else {
+                val systemPrompt = buildRepairSystemPrompt(baseResult.mode, lastMark)
+                val (rawOut, batchTokens) = invokeTextModel(systemPrompt, wordsArray.toString(), aiConfig)
+                totalTokens += batchTokens
+                providersUsed.add(if (aiConfig.provider == AiProvider.GEMINI) "gemini" else "openai")
+                parseRepairJson(rawOut)
+            }
             for (el in fixes) {
                 val obj = el as? JsonObject ?: continue
                 val idx = obj["i"]?.jsonPrimitive?.intOrNull ?: continue
@@ -231,7 +256,8 @@ class AiApiClient {
                 repairedCount = repairedCount,
                 apiCalls = totalBatches,
                 totalTokens = totalTokens,
-                skippedAi = false
+                skippedAi = false,
+                providerUsed = providersUsed.joinToString("/").ifBlank { null }
             )
         )
     }
@@ -495,6 +521,36 @@ class AiApiClient {
         }
     }
 
+    private fun invokeProxyRepair(
+        proxyBaseUrl: String,
+        mode: TashkeelMode,
+        lastMark: Boolean,
+        wordsArray: JsonArray,
+        installId: String
+    ): ProxyRepairResult {
+        val cleanBase = proxyBaseUrl.trim().trimEnd('/')
+        require(cleanBase.startsWith("https://") || cleanBase.startsWith("http://")) {
+            "Proxy URL must start with https:// or http://"
+        }
+        val body = buildProxyRepairBody(mode, lastMark, wordsArray)
+        val reqBuilder = Request.Builder()
+            .url("$cleanBase/repair")
+            .post(body.toRequestBody(jsonMediaType))
+        if (installId.isNotBlank()) {
+            reqBuilder.header("X-Install-Id", installId.take(48))
+        }
+        client.newCall(reqBuilder.build()).execute().use { res ->
+            val raw = res.body?.string().orEmpty()
+            if (!res.isSuccessful) {
+                val errMsg = runCatching {
+                    json.parseToJsonElement(raw).jsonObject["error"]?.jsonPrimitive?.contentOrNull
+                }.getOrNull()
+                error(errMsg?.ifBlank { null } ?: "Free AI Proxy HTTP ${res.code}")
+            }
+            return parseProxyRepairResponse(raw)
+        }
+    }
+
     private fun parseRepairJson(rawText: String): JsonArray {
         val cleaned = rawText.trim()
             .replace(Regex("^```(?:json)?\\s*", RegexOption.IGNORE_CASE), "")
@@ -526,5 +582,41 @@ class AiApiClient {
         val bytes = stream.toByteArray()
         if (scaled !== bitmap && !scaled.isRecycled) scaled.recycle()
         return Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+
+    internal data class ProxyRepairResult(
+        val fixes: JsonArray,
+        val provider: String,
+        val model: String,
+        val tokens: Int
+    )
+
+    internal companion object {
+        private val companionJson = Json { ignoreUnknownKeys = true }
+
+        internal fun buildProxyRepairBody(
+            mode: TashkeelMode,
+            lastMark: Boolean,
+            wordsArray: JsonArray
+        ): String = buildJsonObject {
+            put("mode", if (mode == TashkeelMode.REDUCED) "REDUCED" else "FULL")
+            put("lastMark", lastMark)
+            put("words", wordsArray)
+        }.toString()
+
+        internal fun parseProxyRepairResponse(raw: String): ProxyRepairResult {
+            val root = companionJson.parseToJsonElement(raw).jsonObject
+            val fixes = root["fixes"]?.jsonArray
+                ?: error("Proxy response missing fixes array.")
+            val provider = root["provider"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val model = root["model"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val tokens = root["tokens"]?.jsonPrimitive?.intOrNull ?: 0
+            return ProxyRepairResult(
+                fixes = fixes,
+                provider = provider,
+                model = model,
+                tokens = tokens
+            )
+        }
     }
 }

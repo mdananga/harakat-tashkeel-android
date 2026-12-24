@@ -1,5 +1,6 @@
 package com.harakattashkeel.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
@@ -28,6 +31,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +46,7 @@ import com.harakattashkeel.app.model.AiConfig
 import com.harakattashkeel.app.model.AiProvider
 import com.harakattashkeel.app.model.AppLanguage
 import com.harakattashkeel.app.model.AppSettings
+import com.harakattashkeel.app.model.HybridAiMode
 import com.harakattashkeel.app.model.OcrEngineMode
 import com.harakattashkeel.app.model.ThemeMode
 import com.harakattashkeel.app.ui.strings.AppStrings
@@ -59,11 +64,19 @@ fun SettingsSheet(
     onClearKey: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var hybridAiMode by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.hybridAiMode) }
+    var proxyUrl by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.proxyUrl) }
     var provider by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.provider) }
     var baseUrl by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.baseUrl) }
     var model by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.model) }
     var apiKey by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.apiKey) }
     var showKey by remember { mutableStateOf(false) }
+    var showAdvanced by remember(settings.aiConfig) {
+        mutableStateOf(
+            settings.aiConfig.hybridAiMode == HybridAiMode.BYOK ||
+                settings.aiConfig.proxyUrl.isBlank()
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -139,7 +152,7 @@ fun SettingsSheet(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            // Hybrid AI Repair & Vision BYOK
+            // Hybrid AI Repair (Built-in Free Proxy by default, BYOK in Advanced Settings)
             Text(strings.settingsAiSection, style = MaterialTheme.typography.titleSmall)
             Text(
                 text = strings.settingsAiDesc,
@@ -147,67 +160,144 @@ fun SettingsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Text(strings.providerLabel, style = MaterialTheme.typography.labelMedium)
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val providers = listOf(
-                    AiProvider.GEMINI to strings.providerGemini,
-                    AiProvider.OPENAI to strings.providerOpenAi
+                val modes = listOf(
+                    HybridAiMode.FREE_PROXY to strings.hybridModeFree,
+                    HybridAiMode.BYOK to strings.hybridModeByok
                 )
-                providers.forEachIndexed { idx, (p, label) ->
+                modes.forEachIndexed { idx, (m, label) ->
                     SegmentedButton(
-                        selected = provider == p,
+                        selected = hybridAiMode == m,
                         onClick = {
-                            provider = p
-                            if (p == AiProvider.GEMINI && (model.isBlank() || model.startsWith("gpt"))) {
-                                model = "gemini-2.5-flash"
-                            } else if (p == AiProvider.OPENAI && (model.isBlank() || model.startsWith("gemini"))) {
-                                model = "gpt-4o-mini"
-                            }
+                            hybridAiMode = m
+                            if (m == HybridAiMode.BYOK) showAdvanced = true
                         },
-                        shape = SegmentedButtonDefaults.itemShape(idx, providers.size)
-                    ) { Text(label) }
+                        shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
+                    ) { Text(label, maxLines = 1) }
                 }
             }
 
-            // Base URL is intentionally hidden for Gemini (matches desktop v1.1.0!)
-            if (provider == AiProvider.OPENAI) {
-                OutlinedTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(strings.baseUrlLabel) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
-                )
-            }
-
-            OutlinedTextField(
-                value = model,
-                onValueChange = { model = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(strings.modelLabel) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp)
-            )
-
-            OutlinedTextField(
-                value = apiKey,
-                onValueChange = { apiKey = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(strings.apiKeyLabel) },
-                placeholder = { Text(strings.apiKeyHint) },
-                singleLine = true,
-                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showKey = !showKey }) {
-                        Icon(
-                            imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = "Toggle key visibility"
+            if (hybridAiMode == HybridAiMode.FREE_PROXY) {
+                val ready = proxyUrl.trim().isNotEmpty()
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (ready) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Text(
+                            text = if (ready) strings.freeProxyReadyTitle else strings.freeProxyMissingTitle,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (ready) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = if (ready) strings.freeProxyReadyDesc else strings.freeProxyMissingDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                },
-                shape = RoundedCornerShape(14.dp)
-            )
+                }
+            }
+
+            TextButton(
+                onClick = { showAdvanced = !showAdvanced },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null
+                )
+                Text(if (showAdvanced) strings.advancedToggleHide else strings.advancedToggleShow)
+            }
+
+            AnimatedVisibility(visible = showAdvanced) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (hybridAiMode == HybridAiMode.FREE_PROXY) {
+                        OutlinedTextField(
+                            value = proxyUrl,
+                            onValueChange = { proxyUrl = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(strings.proxyUrlLabel) },
+                            placeholder = { Text(strings.proxyUrlHint) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+
+                    Text(strings.byokVisionNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    Text(strings.providerLabel, style = MaterialTheme.typography.labelMedium)
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val providers = listOf(
+                            AiProvider.GEMINI to strings.providerGemini,
+                            AiProvider.OPENAI to strings.providerOpenAi
+                        )
+                        providers.forEachIndexed { idx, (p, label) ->
+                            SegmentedButton(
+                                selected = provider == p,
+                                onClick = {
+                                    provider = p
+                                    if (p == AiProvider.GEMINI && (model.isBlank() || model.startsWith("gpt"))) {
+                                        model = "gemini-2.5-flash"
+                                    } else if (p == AiProvider.OPENAI && (model.isBlank() || model.startsWith("gemini"))) {
+                                        model = "gpt-4o-mini"
+                                    }
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(idx, providers.size)
+                            ) { Text(label) }
+                        }
+                    }
+
+                    // Base URL is intentionally hidden for Gemini (matches desktop v1.1.0)
+                    if (provider == AiProvider.OPENAI) {
+                        OutlinedTextField(
+                            value = baseUrl,
+                            onValueChange = { baseUrl = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(strings.baseUrlLabel) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = model,
+                        onValueChange = { model = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.modelLabel) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp)
+                    )
+
+                    OutlinedTextField(
+                        value = apiKey,
+                        onValueChange = { apiKey = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(strings.apiKeyLabel) },
+                        placeholder = { Text(strings.apiKeyHint) },
+                        singleLine = true,
+                        visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                            IconButton(onClick = { showKey = !showKey }) {
+                                Icon(
+                                    imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = "Toggle key visibility"
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -217,6 +307,7 @@ fun SettingsSheet(
                     OutlinedButton(
                         onClick = {
                             apiKey = ""
+                            hybridAiMode = HybridAiMode.FREE_PROXY
                             onClearKey()
                         },
                         shape = RoundedCornerShape(99.dp)
@@ -233,7 +324,9 @@ fun SettingsSheet(
                                 model = model.trim().ifEmpty {
                                     if (provider == AiProvider.GEMINI) "gemini-2.5-flash" else "gpt-4o-mini"
                                 },
-                                apiKey = apiKey.trim()
+                                apiKey = apiKey.trim(),
+                                hybridAiMode = hybridAiMode,
+                                proxyUrl = proxyUrl.trim().trimEnd('/')
                             )
                         )
                     },

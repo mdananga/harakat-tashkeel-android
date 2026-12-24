@@ -91,7 +91,8 @@ class MainActivity : ComponentActivity() {
                                 runImmediately = runNow,
                                 emptyMsg = strings.toastInputEmpty,
                                 errorPrefix = strings.toastErrorPrefix,
-                                needKeyMsg = strings.toastNeedApiKey
+                                needKeyMsg = strings.toastNeedApiKey,
+                                needProxyMsg = strings.toastNeedProxyUrl
                             )
                         },
                         onClose = { viewModel.openCameraScreen(false) }
@@ -114,12 +115,18 @@ class MainActivity : ComponentActivity() {
                             viewModel.processText(
                                 emptyMsg = strings.toastInputEmpty,
                                 errorPrefix = strings.toastErrorPrefix,
-                                needKeyMsg = strings.toastNeedApiKey
+                                needKeyMsg = strings.toastNeedApiKey,
+                                needProxyMsg = strings.toastNeedProxyUrl
                             )
                         },
                         onModeChange = viewModel::setMode,
                         onToggleIrab = viewModel::toggleLastMark,
-                        onToggleEngineMode = { viewModel.toggleEngineMode(strings.toastNeedApiKey) },
+                        onToggleEngineMode = {
+                            viewModel.toggleEngineMode(
+                                needKeyMsg = strings.toastNeedApiKey,
+                                needProxyMsg = strings.toastNeedProxyUrl
+                            )
+                        },
                         onToggleLanguage = viewModel::toggleLanguage,
                         onOpenSettings = { viewModel.openSettings(true) },
                         onOpenHistory = { viewModel.openHistory(true) },

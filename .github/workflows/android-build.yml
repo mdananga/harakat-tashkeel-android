@@ -112,6 +112,8 @@ jobs:
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
 
       - name: Build Optimized Release APKs (ABI Splits)
+        env:
+          FREE_AI_PROXY_URL: ${{ vars.FREE_AI_PROXY_URL }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Prepare APK artifacts & Size Report

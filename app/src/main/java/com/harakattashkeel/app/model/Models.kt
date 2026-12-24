@@ -17,6 +17,12 @@ enum class EngineMode {
 }
 
 @Serializable
+enum class HybridAiMode {
+    FREE_PROXY,
+    BYOK
+}
+
+@Serializable
 enum class AiProvider {
     GEMINI,
     OPENAI
@@ -67,7 +73,8 @@ data class AiStats(
     val repairedCount: Int = 0,
     val apiCalls: Int = 0,
     val totalTokens: Int = 0,
-    val skippedAi: Boolean = false
+    val skippedAi: Boolean = false,
+    val providerUsed: String? = null
 )
 
 @Serializable
@@ -96,9 +103,17 @@ data class AiConfig(
     val provider: AiProvider = AiProvider.GEMINI,
     val baseUrl: String = "https://api.openai.com/v1",
     val model: String = "gemini-2.5-flash",
-    val apiKey: String = ""
+    val apiKey: String = "",
+    val hybridAiMode: HybridAiMode = HybridAiMode.FREE_PROXY,
+    val proxyUrl: String = ""
 ) {
     val hasApiKey: Boolean get() = apiKey.trim().isNotEmpty()
+    val hasProxyUrl: Boolean get() = proxyUrl.trim().isNotEmpty()
+    val canUseHybridAi: Boolean
+        get() = when (hybridAiMode) {
+            HybridAiMode.FREE_PROXY -> hasProxyUrl
+            HybridAiMode.BYOK -> hasApiKey
+        }
 }
 
 data class AppSettings(

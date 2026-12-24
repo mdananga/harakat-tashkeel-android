@@ -16,6 +16,7 @@ import com.harakattashkeel.app.model.AppLanguage
 import com.harakattashkeel.app.model.AppSettings
 import com.harakattashkeel.app.model.EngineMode
 import com.harakattashkeel.app.model.HistoryItem
+import com.harakattashkeel.app.model.HybridAiMode
 import com.harakattashkeel.app.model.OcrEngineMode
 import com.harakattashkeel.app.model.ProcessProgress
 import com.harakattashkeel.app.model.ProcessResult
@@ -113,10 +114,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefs.setLastMark(next) }
     }
 
-    fun toggleEngineMode(needKeyMsg: String) {
+    fun toggleEngineMode(needKeyMsg: String, needProxyMsg: String = needKeyMsg) {
         val current = _state.value.settings
-        if (current.engineMode == EngineMode.OFFLINE && !current.aiConfig.hasApiKey) {
-            _messages.tryEmit(needKeyMsg)
+        if (current.engineMode == EngineMode.OFFLINE && !current.aiConfig.canUseHybridAi) {
+            val msg = if (current.aiConfig.hybridAiMode == HybridAiMode.FREE_PROXY) needProxyMsg else needKeyMsg
+            _messages.tryEmit(msg)
             _state.update { it.copy(showSettingsSheet = true) }
             return
         }
@@ -149,7 +151,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveAiConfig(config: AiConfig, savedMsg: String, enableHybrid: Boolean = false) {
         viewModelScope.launch {
             prefs.saveAiConfig(config)
-            if (enableHybrid && config.hasApiKey) {
+            if (enableHybrid && config.canUseHybridAi) {
                 prefs.setEngineMode(EngineMode.HYBRID)
             }
             _messages.tryEmit(savedMsg)
@@ -163,7 +165,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun processText(emptyMsg: String, errorPrefix: String, needKeyMsg: String) {
+    fun processText(
+        emptyMsg: String,
+        errorPrefix: String,
+        needKeyMsg: String,
+        needProxyMsg: String = needKeyMsg
+    ) {
         val snapshot = _state.value
         val text = snapshot.inputText
         if (text.isBlank()) {
@@ -173,8 +180,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val wantHybrid = snapshot.settings.engineMode == EngineMode.HYBRID &&
             (snapshot.mode == TashkeelMode.FULL || snapshot.mode == TashkeelMode.REDUCED)
 
-        if (wantHybrid && !snapshot.settings.aiConfig.hasApiKey) {
-            _messages.tryEmit(needKeyMsg)
+        if (wantHybrid && !snapshot.settings.aiConfig.canUseHybridAi) {
+            val msg = if (snapshot.settings.aiConfig.hybridAiMode == HybridAiMode.FREE_PROXY) needProxyMsg else needKeyMsg
+            _messages.tryEmit(msg)
             _state.update { it.copy(showSettingsSheet = true) }
             return
         }
@@ -197,10 +205,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 val finalResult = if (wantHybrid) {
+                    val installId = if (snapshot.settings.aiConfig.hybridAiMode == HybridAiMode.FREE_PROXY) {
+                        prefs.getOrCreateInstallId()
+                    } else {
+                        ""
+                    }
                     aiClient.runHybridRepair(
                         baseResult = baseResult,
                         lastMark = snapshot.settings.lastMark,
-                        aiConfig = snapshot.settings.aiConfig
+                        aiConfig = snapshot.settings.aiConfig,
+                        installId = installId
                     ) { prog ->
                         _state.update { it.copy(progress = prog) }
                     }
@@ -434,7 +448,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         runImmediately: Boolean,
         emptyMsg: String,
         errorPrefix: String,
-        needKeyMsg: String
+        needKeyMsg: String,
+        needProxyMsg: String = needKeyMsg
     ) {
         _state.update {
             it.copy(
@@ -446,7 +461,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         if (runImmediately && text.isNotBlank()) {
-            processText(emptyMsg, errorPrefix, needKeyMsg)
+            processText(emptyMsg, errorPrefix, needKeyMsg, needProxyMsg)
         }
     }
 

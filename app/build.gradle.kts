@@ -9,12 +9,19 @@ android {
     namespace = "com.harakattashkeel.app"
     compileSdk = 35
 
+    val defaultFreeAiProxyUrl = (
+        providers.gradleProperty("freeAiProxyUrl").orNull
+            ?: System.getenv("FREE_AI_PROXY_URL")
+            ?: ""
+        ).trim().trimEnd('/').replace("\\", "\\\\").replace("\"", "\\\"")
+
     defaultConfig {
         applicationId = "com.harakattashkeel.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
+        buildConfigField("String", "DEFAULT_FREE_AI_PROXY_URL", "\"$defaultFreeAiProxyUrl\"")
     }
 
     splits {
@@ -98,7 +105,7 @@ dependencies {
     // Offline Arabic OCR (Tesseract 4 Android)
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
 
-    // HTTP client for BYOK Hybrid AI Repair & Vision OCR
+    // HTTP client for Free Proxy / BYOK Hybrid AI Repair & Vision OCR
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // PDF text extraction
