@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle inner ring -->
+    <path
+        android:fillColor="#14FFFFFF"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Stylized Arabic fatha stroke (warm gold) -->
+    <path
+        android:strokeColor="#FBBF24"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:pathData="M42,35 L64,27" />
+    <!-- Stylized Arabic Ha/Ba-like minimalist calligraphy curve -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M34,55 C34,69 44,74 58,72 C69,70 74,64 74,56" />
+    <!-- Kasra stroke (warm teal-mint) -->
+    <path
+        android:strokeColor="#5EEAD4"
+        android:strokeWidth="4.8"
+        android:strokeLineCap="round"
+        android:pathData="M45,84 L62,78" />
+    <!-- Diacritic dot -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,48 A4.2,4.2 0 1,1 53.99,48 Z" />
+</vector>

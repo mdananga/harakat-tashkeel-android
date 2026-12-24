@@ -1,0 +1,135 @@
+name: Android Build & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache downloaded models and fonts
+        id: cache-assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/src/main/assets/model.onnx
+            app/src/main/assets/config.json
+            app/src/main/assets/tessdata/ara.traineddata
+            app/src/main/res/font/amiri_regular.ttf
+            app/src/main/res/font/amiri_bold.ttf
+            app/src/main/res/font/plus_jakarta_sans_regular.ttf
+            app/src/main/res/font/plus_jakarta_sans_medium.ttf
+            app/src/main/res/font/plus_jakarta_sans_semibold.ttf
+            app/src/main/res/font/plus_jakarta_sans_bold.ttf
+          key: harakat-assets-v1-ichkil030-tessara-amiri-pjs
+
+      - name: Download Ichkil ONNX, Tesseract Arabic data, and fonts
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/tessdata app/src/main/res/font
+
+          if [ ! -f app/src/main/assets/model.onnx ]; then
+            echo "Downloading Ichkil ONNX v0.3.0 model.onnx..."
+            curl -fSL -o app/src/main/assets/model.onnx \
+              "https://huggingface.co/ichkil/ichkil/resolve/v0.3.0/model.onnx"
+          fi
+          echo "9779e1aca89cebc77a9b92037b7d700c422cdf6c3774d4883f4652f641f3f705  app/src/main/assets/model.onnx" | sha256sum -c -
+
+          if [ ! -f app/src/main/assets/config.json ]; then
+            echo "Downloading Ichkil ONNX v0.3.0 config.json..."
+            curl -fSL -o app/src/main/assets/config.json \
+              "https://huggingface.co/ichkil/ichkil/resolve/v0.3.0/config.json"
+          fi
+
+          if [ ! -f app/src/main/assets/tessdata/ara.traineddata ]; then
+            echo "Downloading Tesseract ara.traineddata (tessdata_fast)..."
+            curl -fSL -o app/src/main/assets/tessdata/ara.traineddata \
+              "https://github.com/tesseract-ocr/tessdata_fast/raw/main/ara.traineddata"
+          fi
+
+          if [ ! -f app/src/main/res/font/amiri_regular.ttf ]; then
+            curl -fSL -o app/src/main/res/font/amiri_regular.ttf \
+              "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Regular.ttf"
+          fi
+          if [ ! -f app/src/main/res/font/amiri_bold.ttf ]; then
+            curl -fSL -o app/src/main/res/font/amiri_bold.ttf \
+              "https://github.com/google/fonts/raw/main/ofl/amiri/Amiri-Bold.ttf"
+          fi
+
+          if [ ! -f app/src/main/res/font/plus_jakarta_sans_regular.ttf ]; then
+            curl -fSL -o app/src/main/res/font/plus_jakarta_sans_regular.ttf \
+              "https://github.com/tokotype/PlusJakartaSans/raw/master/fonts/ttf/PlusJakartaSans-Regular.ttf"
+          fi
+          if [ ! -f app/src/main/res/font/plus_jakarta_sans_medium.ttf ]; then
+            curl -fSL -o app/src/main/res/font/plus_jakarta_sans_medium.ttf \
+              "https://github.com/tokotype/PlusJakartaSans/raw/master/fonts/ttf/PlusJakartaSans-Medium.ttf"
+          fi
+          if [ ! -f app/src/main/res/font/plus_jakarta_sans_semibold.ttf ]; then
+            curl -fSL -o app/src/main/res/font/plus_jakarta_sans_semibold.ttf \
+              "https://github.com/tokotype/PlusJakartaSans/raw/master/fonts/ttf/PlusJakartaSans-SemiBold.ttf"
+          fi
+          if [ ! -f app/src/main/res/font/plus_jakarta_sans_bold.ttf ]; then
+            curl -fSL -o app/src/main/res/font/plus_jakarta_sans_bold.ttf \
+              "https://github.com/tokotype/PlusJakartaSans/raw/master/fonts/ttf/PlusJakartaSans-Bold.ttf"
+          fi
+
+          ls -lh app/src/main/assets app/src/main/assets/tessdata app/src/main/res/font
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Run Unit Tests
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build Debug & Release APKs
+        run: gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Prepare APK artifacts
+        run: |
+          mkdir -p dist
+          VERSION=$(echo "${GITHUB_REF_NAME:-dev}" | sed 's/^v//')
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/harakat-tashkeel-debug-${VERSION}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/harakat-tashkeel-v${VERSION}.apk"
+          cd dist
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: harakat-tashkeel-apks
+          path: dist/*
+          retention-days: 30
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/harakat-tashkeel-v*.apk
+            dist/SHA256SUMS.txt
+          generate_release_notes: true

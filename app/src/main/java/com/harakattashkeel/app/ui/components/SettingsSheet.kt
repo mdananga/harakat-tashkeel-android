@@ -1,0 +1,265 @@
+package com.harakattashkeel.app.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.harakattashkeel.app.model.AiConfig
+import com.harakattashkeel.app.model.AiProvider
+import com.harakattashkeel.app.model.AppLanguage
+import com.harakattashkeel.app.model.AppSettings
+import com.harakattashkeel.app.model.OcrEngineMode
+import com.harakattashkeel.app.model.ThemeMode
+import com.harakattashkeel.app.ui.strings.AppStrings
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(
+    settings: AppSettings,
+    strings: AppStrings,
+    onDismiss: () -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onThemeChange: (ThemeMode) -> Unit,
+    onOcrModeChange: (OcrEngineMode) -> Unit,
+    onSaveAiConfig: (AiConfig) -> Unit,
+    onClearKey: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var provider by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.provider) }
+    var baseUrl by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.baseUrl) }
+    var model by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.model) }
+    var apiKey by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.apiKey) }
+    var showKey by remember { mutableStateOf(false) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(strings.settingsTitle, style = MaterialTheme.typography.titleLarge)
+
+            // Language
+            Text(strings.settingsLanguage, style = MaterialTheme.typography.titleSmall)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val langs = listOf(AppLanguage.ID to "Indonesia", AppLanguage.EN to "English")
+                langs.forEachIndexed { idx, (lang, label) ->
+                    SegmentedButton(
+                        selected = settings.language == lang,
+                        onClick = { onLanguageChange(lang) },
+                        shape = SegmentedButtonDefaults.itemShape(idx, langs.size)
+                    ) { Text(label) }
+                }
+            }
+
+            // Theme
+            Text(strings.settingsTheme, style = MaterialTheme.typography.titleSmall)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val themes = listOf(
+                    ThemeMode.SYSTEM to strings.themeSystem,
+                    ThemeMode.LIGHT to strings.themeLight,
+                    ThemeMode.DARK to strings.themeDark
+                )
+                themes.forEachIndexed { idx, (mode, label) ->
+                    SegmentedButton(
+                        selected = settings.themeMode == mode,
+                        onClick = { onThemeChange(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(idx, themes.size)
+                    ) { Text(label) }
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+            // Default OCR Engine
+            Text(strings.settingsOcrDefault, style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = settings.ocrMode == OcrEngineMode.TESSERACT,
+                    onClick = { onOcrModeChange(OcrEngineMode.TESSERACT) },
+                    label = { Text(strings.ocrTesseract) },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = settings.ocrMode == OcrEngineMode.VISION_AI,
+                    onClick = { onOcrModeChange(OcrEngineMode.VISION_AI) },
+                    label = { Text(strings.ocrVisionAi) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = if (settings.ocrMode == OcrEngineMode.TESSERACT) strings.ocrTesseractDesc else strings.ocrVisionAiDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+            // Hybrid AI Repair & Vision BYOK
+            Text(strings.settingsAiSection, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = strings.settingsAiDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Text(strings.providerLabel, style = MaterialTheme.typography.labelMedium)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                val providers = listOf(
+                    AiProvider.GEMINI to strings.providerGemini,
+                    AiProvider.OPENAI to strings.providerOpenAi
+                )
+                providers.forEachIndexed { idx, (p, label) ->
+                    SegmentedButton(
+                        selected = provider == p,
+                        onClick = {
+                            provider = p
+                            if (p == AiProvider.GEMINI && (model.isBlank() || model.startsWith("gpt"))) {
+                                model = "gemini-2.5-flash"
+                            } else if (p == AiProvider.OPENAI && (model.isBlank() || model.startsWith("gemini"))) {
+                                model = "gpt-4o-mini"
+                            }
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(idx, providers.size)
+                    ) { Text(label) }
+                }
+            }
+
+            // Base URL is intentionally hidden for Gemini (matches desktop v1.1.0!)
+            if (provider == AiProvider.OPENAI) {
+                OutlinedTextField(
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(strings.baseUrlLabel) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+
+            OutlinedTextField(
+                value = model,
+                onValueChange = { model = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(strings.modelLabel) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            OutlinedTextField(
+                value = apiKey,
+                onValueChange = { apiKey = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(strings.apiKeyLabel) },
+                placeholder = { Text(strings.apiKeyHint) },
+                singleLine = true,
+                visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { showKey = !showKey }) {
+                        Icon(
+                            imageVector = if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = "Toggle key visibility"
+                        )
+                    }
+                },
+                shape = RoundedCornerShape(14.dp)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (settings.aiConfig.hasApiKey) {
+                    OutlinedButton(
+                        onClick = {
+                            apiKey = ""
+                            onClearKey()
+                        },
+                        shape = RoundedCornerShape(99.dp)
+                    ) {
+                        Text(strings.btnClearKey)
+                    }
+                }
+                Button(
+                    onClick = {
+                        onSaveAiConfig(
+                            AiConfig(
+                                provider = provider,
+                                baseUrl = baseUrl.trim().ifEmpty { "https://api.openai.com/v1" },
+                                model = model.trim().ifEmpty {
+                                    if (provider == AiProvider.GEMINI) "gemini-2.5-flash" else "gpt-4o-mini"
+                                },
+                                apiKey = apiKey.trim()
+                            )
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Text(strings.btnSaveAi)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(strings.settingsAboutTitle, style = MaterialTheme.typography.labelLarge)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        strings.settingsAboutBody,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}

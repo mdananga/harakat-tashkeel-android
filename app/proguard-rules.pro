@@ -1,0 +1,5 @@
+-keep class ai.onnxruntime.** { *; }
+-keep class com.googlecode.tesseract.** { *; }
+-keep class com.googlecode.leptonica.** { *; }
+-keep class com.tom_roush.pdfbox.** { *; }
+-keepattributes *Annotation*, Signature
