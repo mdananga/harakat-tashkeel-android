@@ -14,6 +14,7 @@
 -dontwarn javax.imageio.**
 -dontwarn java.awt.**
 -dontwarn org.w3c.dom.**
+-dontwarn com.gemalto.jp2.**
 
 # Kotlinx Serialization (models persisted in HistoryStore & DataStore)
 -keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
