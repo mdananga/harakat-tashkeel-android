@@ -30,6 +30,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -46,6 +48,7 @@ import com.harakattashkeel.app.model.AiConfig
 import com.harakattashkeel.app.model.AiProvider
 import com.harakattashkeel.app.model.AppLanguage
 import com.harakattashkeel.app.model.AppSettings
+import com.harakattashkeel.app.model.EngineMode
 import com.harakattashkeel.app.model.HybridAiMode
 import com.harakattashkeel.app.model.OcrEngineMode
 import com.harakattashkeel.app.model.ThemeMode
@@ -60,10 +63,15 @@ fun SettingsSheet(
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onOcrModeChange: (OcrEngineMode) -> Unit,
-    onSaveAiConfig: (AiConfig) -> Unit,
+    onDisableAiRepair: () -> Unit,
+    onSaveAiConfig: (AiConfig, Boolean) -> Unit,
     onClearKey: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isCurrentlyHybrid = settings.engineMode == EngineMode.HYBRID
+    var aiRepairEnabled by remember(settings.engineMode) { mutableStateOf(isCurrentlyHybrid) }
+    var showVisionKeySection by remember { mutableStateOf(false) }
+
     var hybridAiMode by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.hybridAiMode) }
     var proxyUrl by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.proxyUrl) }
     var provider by remember(settings.aiConfig) { mutableStateOf(settings.aiConfig.provider) }
@@ -139,7 +147,12 @@ fun SettingsSheet(
                 )
                 FilterChip(
                     selected = settings.ocrMode == OcrEngineMode.VISION_AI,
-                    onClick = { onOcrModeChange(OcrEngineMode.VISION_AI) },
+                    onClick = {
+                        if (!settings.aiConfig.hasApiKey) {
+                            showVisionKeySection = true
+                        }
+                        onOcrModeChange(OcrEngineMode.VISION_AI)
+                    },
                     label = { Text(strings.ocrVisionAi) },
                     modifier = Modifier.weight(1f)
                 )
@@ -152,76 +165,137 @@ fun SettingsSheet(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-            // Hybrid AI Repair (Built-in Free Proxy by default, BYOK in Advanced Settings)
+            // Optional Hybrid AI Repair (OFF by default — explicit user opt-in)
             Text(strings.settingsAiSection, style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = strings.settingsAiDesc,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                val modes = listOf(
-                    HybridAiMode.FREE_PROXY to strings.hybridModeFree,
-                    HybridAiMode.BYOK to strings.hybridModeByok
-                )
-                modes.forEachIndexed { idx, (m, label) ->
-                    SegmentedButton(
-                        selected = hybridAiMode == m,
-                        onClick = {
-                            hybridAiMode = m
-                            if (m == HybridAiMode.BYOK) showAdvanced = true
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
-                    ) { Text(label, maxLines = 1) }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (aiRepairEnabled) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = strings.settingsAiToggleLabel,
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            if (!aiRepairEnabled) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = strings.settingsAiOfflineTitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = aiRepairEnabled,
+                            onCheckedChange = { checked ->
+                                aiRepairEnabled = checked
+                                if (!checked && isCurrentlyHybrid) {
+                                    onDisableAiRepair()
+                                }
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (aiRepairEnabled) strings.settingsAiDesc else strings.settingsAiOfflineDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            if (hybridAiMode == HybridAiMode.FREE_PROXY) {
-                val ready = proxyUrl.trim().isNotEmpty()
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (ready) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    },
+            if (!aiRepairEnabled) {
+                TextButton(
+                    onClick = { showVisionKeySection = !showVisionKeySection },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = if (ready) strings.freeProxyReadyTitle else strings.freeProxyMissingTitle,
-                            style = MaterialTheme.typography.labelLarge,
+                    Icon(
+                        imageVector = if (showVisionKeySection) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null
+                    )
+                    Text(if (showVisionKeySection) strings.settingsVisionKeyHide else strings.settingsVisionKeyLink)
+                }
+            }
+
+            AnimatedVisibility(visible = aiRepairEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        val modes = listOf(
+                            HybridAiMode.FREE_PROXY to strings.hybridModeFree,
+                            HybridAiMode.BYOK to strings.hybridModeByok
+                        )
+                        modes.forEachIndexed { idx, (m, label) ->
+                            SegmentedButton(
+                                selected = hybridAiMode == m,
+                                onClick = {
+                                    hybridAiMode = m
+                                    if (m == HybridAiMode.BYOK) showAdvanced = true
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(idx, modes.size)
+                            ) { Text(label, maxLines = 1) }
+                        }
+                    }
+
+                    if (hybridAiMode == HybridAiMode.FREE_PROXY) {
+                        val ready = proxyUrl.trim().isNotEmpty()
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
                             color = if (ready) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                             } else {
-                                MaterialTheme.colorScheme.onSurface
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = if (ready) strings.freeProxyReadyTitle else strings.freeProxyMissingTitle,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (ready) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = if (ready) strings.freeProxyReadyDesc else strings.freeProxyMissingDesc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
+                        }
+                    }
+
+                    TextButton(
+                        onClick = { showAdvanced = !showAdvanced },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = null
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (ready) strings.freeProxyReadyDesc else strings.freeProxyMissingDesc,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text(if (showAdvanced) strings.advancedToggleHide else strings.advancedToggleShow)
                     }
                 }
             }
 
-            TextButton(
-                onClick = { showAdvanced = !showAdvanced },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = if (showAdvanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                    contentDescription = null
-                )
-                Text(if (showAdvanced) strings.advancedToggleHide else strings.advancedToggleShow)
-            }
-
-            AnimatedVisibility(visible = showAdvanced) {
+            val showKeyFields = (aiRepairEnabled && showAdvanced) || (!aiRepairEnabled && showVisionKeySection)
+            AnimatedVisibility(visible = showKeyFields) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (hybridAiMode == HybridAiMode.FREE_PROXY) {
+                    if (aiRepairEnabled && hybridAiMode == HybridAiMode.FREE_PROXY) {
                         OutlinedTextField(
                             value = proxyUrl,
                             onValueChange = { proxyUrl = it },
@@ -299,41 +373,53 @@ fun SettingsSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (settings.aiConfig.hasApiKey) {
-                    OutlinedButton(
-                        onClick = {
-                            apiKey = ""
-                            hybridAiMode = HybridAiMode.FREE_PROXY
-                            onClearKey()
-                        },
-                        shape = RoundedCornerShape(99.dp)
-                    ) {
-                        Text(strings.btnClearKey)
-                    }
-                }
-                Button(
-                    onClick = {
-                        onSaveAiConfig(
-                            AiConfig(
-                                provider = provider,
-                                baseUrl = baseUrl.trim().ifEmpty { "https://api.openai.com/v1" },
-                                model = model.trim().ifEmpty {
-                                    if (provider == AiProvider.GEMINI) "gemini-2.5-flash" else "gpt-4o-mini"
-                                },
-                                apiKey = apiKey.trim(),
-                                hybridAiMode = hybridAiMode,
-                                proxyUrl = proxyUrl.trim().trimEnd('/')
-                            )
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(99.dp)
+            if (aiRepairEnabled || showVisionKeySection || settings.aiConfig.hasApiKey) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(strings.btnSaveAi)
+                    if (settings.aiConfig.hasApiKey) {
+                        OutlinedButton(
+                            onClick = {
+                                apiKey = ""
+                                hybridAiMode = HybridAiMode.FREE_PROXY
+                                aiRepairEnabled = false
+                                onClearKey()
+                            },
+                            shape = RoundedCornerShape(99.dp)
+                        ) {
+                            Text(strings.btnClearKey)
+                        }
+                    }
+                    if (aiRepairEnabled || showVisionKeySection) {
+                        Button(
+                            onClick = {
+                                onSaveAiConfig(
+                                    AiConfig(
+                                        provider = provider,
+                                        baseUrl = baseUrl.trim().ifEmpty { "https://api.openai.com/v1" },
+                                        model = model.trim().ifEmpty {
+                                            if (provider == AiProvider.GEMINI) "gemini-2.5-flash" else "gpt-4o-mini"
+                                        },
+                                        apiKey = apiKey.trim(),
+                                        hybridAiMode = hybridAiMode,
+                                        proxyUrl = proxyUrl.trim().trimEnd('/')
+                                    ),
+                                    aiRepairEnabled
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(99.dp)
+                        ) {
+                            Text(
+                                when {
+                                    aiRepairEnabled && !isCurrentlyHybrid -> strings.btnEnableAndSaveAi
+                                    aiRepairEnabled -> strings.btnSaveAi
+                                    else -> strings.btnSaveVisionKey
+                                }
+                            )
+                        }
+                    }
                 }
             }
 

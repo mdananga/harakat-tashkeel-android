@@ -201,8 +201,15 @@ class MainActivity : ComponentActivity() {
                         onLanguageChange = viewModel::setLanguage,
                         onThemeChange = viewModel::setThemeMode,
                         onOcrModeChange = { viewModel.setOcrMode(it, strings.toastNeedApiKey) },
-                        onSaveAiConfig = { cfg ->
-                            viewModel.saveAiConfig(cfg, strings.toastAiSaved, enableHybrid = false)
+                        onDisableAiRepair = { viewModel.disableHybridAi(strings.toastAiDisabled) },
+                        onSaveAiConfig = { cfg, enableHybrid ->
+                            viewModel.saveAiConfig(
+                                config = cfg,
+                                savedMsg = strings.toastAiSaved,
+                                enableHybrid = enableHybrid,
+                                needKeyMsg = strings.toastNeedApiKey,
+                                needProxyMsg = strings.toastNeedProxyUrl
+                            )
                         },
                         onClearKey = { viewModel.clearApiKey(strings.toastKeyCleared) }
                     )

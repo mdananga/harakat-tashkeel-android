@@ -148,13 +148,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { prefs.setOcrMode(mode) }
     }
 
-    fun saveAiConfig(config: AiConfig, savedMsg: String, enableHybrid: Boolean = false) {
+    fun disableHybridAi(msg: String) {
+        viewModelScope.launch {
+            prefs.setEngineMode(EngineMode.OFFLINE)
+            _messages.tryEmit(msg)
+        }
+    }
+
+    fun saveAiConfig(
+        config: AiConfig,
+        savedMsg: String,
+        enableHybrid: Boolean = false,
+        needKeyMsg: String? = null,
+        needProxyMsg: String? = null
+    ) {
         viewModelScope.launch {
             prefs.saveAiConfig(config)
-            if (enableHybrid && config.canUseHybridAi) {
-                prefs.setEngineMode(EngineMode.HYBRID)
+            if (enableHybrid) {
+                if (config.canUseHybridAi) {
+                    prefs.setEngineMode(EngineMode.HYBRID)
+                    _messages.tryEmit(savedMsg)
+                } else {
+                    prefs.setEngineMode(EngineMode.OFFLINE)
+                    val warn = if (config.hybridAiMode == HybridAiMode.FREE_PROXY) {
+                        needProxyMsg ?: savedMsg
+                    } else {
+                        needKeyMsg ?: savedMsg
+                    }
+                    _messages.tryEmit(warn)
+                }
+            } else {
+                _messages.tryEmit(savedMsg)
             }
-            _messages.tryEmit(savedMsg)
         }
     }
 

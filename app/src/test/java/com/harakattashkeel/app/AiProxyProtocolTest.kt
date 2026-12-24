@@ -4,7 +4,11 @@ import com.harakattashkeel.app.engine.AiApiClient
 import com.harakattashkeel.app.model.AiConfig
 import com.harakattashkeel.app.model.AiProvider
 import com.harakattashkeel.app.model.AiStats
+import com.harakattashkeel.app.model.AppLanguage
+import com.harakattashkeel.app.model.AppSettings
+import com.harakattashkeel.app.model.EngineMode
 import com.harakattashkeel.app.model.HybridAiMode
+import com.harakattashkeel.app.model.OcrEngineMode
 import com.harakattashkeel.app.model.TashkeelMode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
@@ -80,5 +84,15 @@ class AiProxyProtocolTest {
             """{"mode":"hybrid","totalWords":10,"flaggedCount":2,"repairedCount":1,"apiCalls":1,"totalTokens":50,"skippedAi":false}"""
         )
         assertNull(legacyStats.providerUsed)
+    }
+
+    @Test
+    fun appSettings_defaultsToFullOffline() {
+        val defaults = AppSettings()
+        assertEquals(EngineMode.OFFLINE, defaults.engineMode)
+        assertEquals(OcrEngineMode.TESSERACT, defaults.ocrMode)
+        assertEquals(AppLanguage.ID, defaults.language)
+        assertTrue(defaults.lastMark)
+        assertFalse(defaults.aiConfig.hasApiKey)
     }
 }

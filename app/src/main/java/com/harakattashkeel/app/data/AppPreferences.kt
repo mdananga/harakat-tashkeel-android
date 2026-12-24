@@ -140,14 +140,9 @@ class AppPreferences(private val context: Context) {
 
     suspend fun clearApiKey() {
         context.dataStore.edit { prefs ->
-            val effectiveProxy = prefs[Keys.AI_PROXY_URL]?.trim()
-                .takeUnless { it.isNullOrEmpty() }
-                ?: BuildConfig.DEFAULT_FREE_AI_PROXY_URL.trim()
             prefs[Keys.AI_API_KEY] = ""
             prefs[Keys.HYBRID_AI_MODE] = HybridAiMode.FREE_PROXY.name
-            if (effectiveProxy.isEmpty()) {
-                prefs[Keys.ENGINE_MODE] = EngineMode.OFFLINE.name
-            }
+            prefs[Keys.ENGINE_MODE] = EngineMode.OFFLINE.name
             prefs[Keys.OCR_MODE] = OcrEngineMode.TESSERACT.name
         }
     }

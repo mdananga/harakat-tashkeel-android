@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.North
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -118,6 +119,7 @@ fun HomeScreen(
 ) {
     var modeMenuOpen by remember { mutableStateOf(false) }
     var exportMenuOpen by remember { mutableStateOf(false) }
+    var showAiOptInDialog by remember { mutableStateOf(false) }
 
     val selectedModeLabel = when (state.mode) {
         TashkeelMode.FULL -> strings.modeFull
@@ -291,7 +293,13 @@ fun HomeScreen(
                     )
                     FilterChip(
                         selected = state.settings.engineMode == EngineMode.HYBRID,
-                        onClick = onToggleEngineMode,
+                        onClick = {
+                            if (state.settings.engineMode == EngineMode.HYBRID) {
+                                onToggleEngineMode()
+                            } else {
+                                showAiOptInDialog = true
+                            }
+                        },
                         leadingIcon = if (state.settings.engineMode == EngineMode.HYBRID) {
                             {
                                 Icon(
@@ -636,6 +644,30 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showAiOptInDialog) {
+        AlertDialog(
+            onDismissRequest = { showAiOptInDialog = false },
+            title = { Text(strings.aiOptInTitle) },
+            text = { Text(strings.aiOptInBody) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAiOptInDialog = false
+                        onOpenSettings()
+                    },
+                    shape = RoundedCornerShape(99.dp)
+                ) {
+                    Text(strings.aiOptInSettings)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAiOptInDialog = false }) {
+                    Text(strings.aiOptInCancel)
+                }
+            }
+        )
     }
 }
 
